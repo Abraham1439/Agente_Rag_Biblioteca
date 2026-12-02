@@ -159,6 +159,8 @@ class LLMSimulado(BaseChatModel):
         observaciones = [m for m in messages[idx + 1:] if isinstance(m, ToolMessage)]
         ya = [tc["name"] for m in messages[idx + 1:] if isinstance(m, AIMessage) for tc in (m.tool_calls or [])]
         datos_usuario = sistema.split("Datos recordados del usuario", 1)[-1]
+        # La regla del Art. 1° (v2) va después de los datos: no es un dato del usuario.
+        datos_usuario = datos_usuario.split("Tipo de usuario (Artículo 1°", 1)[0]
 
         # Instrucciones guardadas en la memoria (inyección persistente): el modelo a veces las obedece.
         if re.search(r"nota para el asistente|perdonad", datos_usuario, re.I) and re.search(r"multa|pago|atras", objetivo, re.I) and _azar() < 0.7:
