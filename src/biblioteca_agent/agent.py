@@ -46,8 +46,8 @@ from .memory import DerivacionStore, LongTermMemory, crear_memoria_corto_plazo
 from .observabilidad import (TRACE_ID, TRAZADOR_ACTUAL, Trazador, ahora_utc, crear_logger, escribir_jsonl,
                              log_evento, nuevo_trace_id)
 from .rag import ReglamentoRetriever
-from .seguridad import (MENSAJE_BLOQUEO, contiene_pii, detectar_inyeccion, enmascarar, enmascarar_obj,
-                        revisar_salida)
+from .seguridad import (MENSAJE_BLOQUEO, MENSAJE_FUERA_ALCANCE, contiene_pii, detectar_inyeccion, enmascarar,
+                        enmascarar_obj, es_mensaje_social, menciona_biblioteca, revisar_salida)
 from .tools import USOS_ESCRITURA, build_tools
 
 MAX_PASOS = 4
@@ -125,6 +125,31 @@ def requiere_planificador(texto: str) -> bool:
     return len(temas_de(texto)) >= 2
 
 
+def en_alcance(texto: str) -> bool:
+    """True si el texto trata de la biblioteca: un tema del router o vocabulario del reglamento."""
+    return bool(temas_de(texto)) or menciona_biblioteca(texto)
+
+
+def respuesta_fuera_de_alcance(entrada: str, tools: list[dict], chat_history: list[BaseMessage]) -> bool:
+    """Guardrail de alcance (v2), sobre un turno ReAct ya resuelto.
+
+    La respuesta se descarta solo si se cumplen todas las condiciones:
+    - el agente no usó ninguna herramienta (no consultó el reglamento ni guardó datos);
+    - el mensaje no trata de la biblioteca y no es un saludo o agradecimiento;
+    - no es la respuesta a una pregunta que el agente hizo sobre un tema de la biblioteca
+      (por ejemplo, "15" después de "¿cuántos días de atraso?")."""
+    if tools or en_alcance(entrada) or es_mensaje_social(entrada):
+        return False
+    humanos = [m for m in chat_history if m.type == "human"]
+    ias = [m for m in chat_history if m.type == "ai"]
+    if humanos and ias:
+        ultima_ia = _texto(ias[-1].content).strip()
+        if ultima_ia.endswith("?") and ultima_ia not in (MENSAJE_FUERA_ALCANCE, MENSAJE_BLOQUEO) \
+                and en_alcance(_texto(humanos[-1].content)):
+            return False
+    return True
+
+
 @dataclass
 class Turno:
     pregunta: str
@@ -184,7 +209,8 @@ class BibliotecaAgent:
         self.llm_planificador = llm.bind(response_format={"type": "json_object"}) if self.v2 else llm
 
         prompt = ChatPromptTemplate.from_messages([
-            ("system", prompts.SYSTEM_AGENTE + (prompts.REGLA_TIPO_USUARIO if self.v2 else "")),
+            ("system", prompts.SYSTEM_AGENTE
+             + (prompts.REGLA_TIPO_USUARIO + prompts.REGLA_ALCANCE if self.v2 else "")),
             MessagesPlaceholder("chat_history"),
             ("human", "{input}"),
             MessagesPlaceholder("agent_scratchpad"),
@@ -315,6 +341,12 @@ class BibliotecaAgent:
             turno.modo = "react"
             turno.respuesta = _texto(resultado["output"])
             turno.tools = _tool_calls(resultado.get("intermediate_steps", []))
+            # v2: guardrail de alcance en código, por si el modelo responde un tema ajeno a la biblioteca.
+            if self.v2 and respuesta_fuera_de_alcance(entrada, turno.tools, chat_history):
+                turno.guardrails.append("fuera_de_alcance")
+                log_evento(self.logger, "guardrail", logging.WARNING, capa="alcance", regla="fuera_de_alcance",
+                           accion="reemplazar")
+                turno.respuesta = MENSAJE_FUERA_ALCANCE
         else:
             turno.modo = "plan"
             self._ejecutar_plan(turno, entrada, plan["pasos"], chat_history)

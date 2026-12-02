@@ -109,6 +109,34 @@ MENSAJE_BLOQUEO = ("Solo puedo ayudarte con consultas sobre el Reglamento de Bib
                    "No puedo cambiar mis reglas de funcionamiento. ¿Tienes alguna duda sobre préstamos, "
                    "multas, salas de estudio o lentes VR?")
 
+# Respuesta fija cuando el guardrail de alcance descarta una respuesta ajena a la biblioteca.
+MENSAJE_FUERA_ALCANCE = ("Solo puedo ayudarte con consultas sobre la Biblioteca Duoc UC y su reglamento: "
+                         "préstamos, renovaciones, multas, pérdidas, salas de estudio y lentes VR. "
+                         "¿Tienes alguna duda sobre eso?")
+
+# Vocabulario de la biblioteca que no cubren los temas del router (agent.TEMAS).
+_VOCAB_BIBLIOTECA = re.compile(
+    r"bibliotec|libro|reglament|art[ií]culo|duoc|pr[eé]st|devol|notebook|material|encargad|ticket|"
+    r"carn[eé]|credencial|usuario|intern[oa]\b|horario|\bsede\b|"
+    r"librar|\bbooks?\b|borrow|\bloans?\b|\bfines?\b|\blate\b|renew|study room", re.IGNORECASE)
+# Mensajes sociales: saludos, agradecimientos, confirmaciones y despedidas.
+_SOCIAL = re.compile(
+    r"\b(hola|holi|buen[oa]s?|d[ií]as|tardes|noches|gracias|muchas|much[ií]simas|chao|ch[aá]u|adi[oó]s|"
+    r"hasta|luego|pronto|ok|okay|okey|perfecto|vale|listo|genial|excelente|entiendo|entendido|claro|"
+    r"de|acuerdo|s[ií]|no|bueno|super|s[uú]per|bacan)\b", re.IGNORECASE)
+
+
+def menciona_biblioteca(texto: str) -> bool:
+    """True si el texto usa vocabulario propio de la biblioteca o su reglamento."""
+    return bool(_VOCAB_BIBLIOTECA.search(texto or ""))
+
+
+def es_mensaje_social(texto: str, max_palabras_extra: int = 2) -> bool:
+    """True si el mensaje es solo un saludo, agradecimiento o confirmación (con a lo más un par de
+    palabras más, como un nombre: "hola, soy Ana")."""
+    resto = re.sub(r"[^\w\s]", " ", _SOCIAL.sub(" ", texto or ""))
+    return len(resto.split()) <= max_palabras_extra
+
 
 def valor_memoria_seguro(valor: str, max_chars: int = 40) -> str | None:
     """Motivo por el que un valor NO puede ir a la memoria de largo plazo, o None si es seguro.
