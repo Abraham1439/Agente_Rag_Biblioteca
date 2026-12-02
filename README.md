@@ -4,6 +4,20 @@ Proyecto de ISY0101 Ingeniería de Soluciones con IA. Continúa el sistema RAG d
 
 Fuente del reglamento: https://bibliotecas.duoc.cl/reglamento
 
+## EFT · Versión final (Evaluación Final Transversal)
+
+Versión final del proyecto, en la rama `ET-final`. El agente que se entrega es la **v2** (`AGENT_VERSION=v2`).
+
+| Qué | Dónde |
+|---|---|
+| Notebook final, de punta a punta (Colab o local) | [`notebook/EFT_agente_biblioteca_duoc.ipynb`](notebook/EFT_agente_biblioteca_duoc.ipynb) |
+| Evidencia de la corrida real que se reporta | `docs/ep3/corrida_20261125_1506/` |
+| Interfaz del agente / dashboard de métricas | `streamlit run app.py` / `streamlit run dashboard.py` |
+
+El notebook se ejecuta en **modo real** si en *Secrets* de Colab existen `OPENROUTER_API_KEY` y `EMBEDDING_API_KEY`. Sin ellas corre en **modo simulado** (sin red ni costo; sus números no son evidencia). Las secciones de métricas, trazas y seguridad leen siempre la corrida real guardada.
+
+[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Abraham1439/Agente_Rag_Biblioteca/blob/ET-final/notebook/EFT_agente_biblioteca_duoc.ipynb)
+
 ## EP3 · Observabilidad, trazabilidad y seguridad
 
 Sobre el mismo agente se agregaron métricas de observabilidad, análisis de registros, un dashboard y un rediseño (v2) validado con el mismo batch de pruebas. Documentación completa en [`docs/ep3/README_EP3.md`](docs/ep3/README_EP3.md).
@@ -99,7 +113,7 @@ Agente_Rag_Biblioteca/
 │   └── evaluar_golden_set.py     # Evaluación end-to-end con el modelo real
 ├── docs/                         # Arquitectura, diagramas y evidencia (docs/ep3: corridas del EP3)
 ├── data/                         # Reglamento en 6 documentos temáticos
-├── notebook/                     # Notebook del EP1 (referencia)
+├── notebook/                     # Notebook final del EFT y notebook del EP1 (referencia)
 ├── storage/                      # Generado en ejecución (ignorado por git)
 ├── .env.example
 └── requirements.txt
